@@ -3,34 +3,17 @@ services:
     image: ${VPSCOPE_IMAGE:?missing image digest}
     restart: unless-stopped
     env_file: .env
+    # Allow a localhost MongoDB URI to reach the Linux VPS loopback interface.
+    network_mode: host
     environment:
       NODE_ENV: production
       VPSCOPE_SEED_DEMO: "false"
-      VPSCOPE_PORT: "4173"
-      VPSCOPE_BIND_ADDRESS: 0.0.0.0
-      MONGODB_URI: mongodb://mongo:27017/vpscope
-      MONGODB_DATABASE: vpscope
+      VPSCOPE_PORT: ${HOST_PORT:?missing host port}
+      VPSCOPE_BIND_ADDRESS: 127.0.0.1
       VPSCOPE_ENCRYPTION_KEY: ${VPSCOPE_ENCRYPTION_KEY:?missing encryption key}
-    ports:
-      - "127.0.0.1:${HOST_PORT:?missing host port}:4173"
-    depends_on:
-      mongo:
-        condition: service_healthy
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:4173/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:' + process.env.VPSCOPE_PORT + '/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 20s
-  mongo:
-    image: mongo:8.0
-    restart: unless-stopped
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
-      interval: 10s
-      timeout: 5s
-      retries: 8
-volumes:
-  mongo_data:
