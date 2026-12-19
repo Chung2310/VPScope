@@ -16,6 +16,7 @@
 3. Mỗi secret ENV_FILE chứa nội dung dotenv của riêng VPScope. Ví dụ production:
 
 ~~~dotenv
+# Tùy chọn khi triển khai. MoMo cần URL HTTPS này để hoạt động.
 VPSCOPE_PUBLIC_ORIGIN=https://vpscope.example.com
 VPSCOPE_TERMINAL_ORIGINS=https://vpscope.example.com
 VPSCOPE_COOKIE_SECURE=true
@@ -25,7 +26,7 @@ VPSCOPE_REGISTRATION_TOKEN=<mã-đăng-ký-riêng>
 
 Tạo khóa bằng `openssl rand -base64 32` một lần cho mỗi môi trường. Giữ nguyên khóa qua các lần deploy và sao lưu cùng dữ liệu. Nếu di chuyển dữ liệu hiện có, sử dụng đúng khóa mã hóa của dữ liệu đó. Compose tạo MongoDB riêng trong mạng Docker và volume riêng cho từng môi trường. Để trống các biến xác thực MongoDB trong ENV_FILE với cấu hình này.
 
-4. Trỏ tên miền tới VPS và cấu hình reverse proxy HTTPS tới cổng trong bảng. Chuyển tiếp Host, X-Forwarded-Proto, hỗ trợ WebSocket cho terminal và tắt buffering cho luồng sự kiện. Thay tên miền ví dụ trong ENV_FILE bằng tên miền thật.
+4. Trỏ tên miền tới VPS và cấu hình reverse proxy HTTPS tới cổng trong bảng. Khi bỏ qua `VPSCOPE_PUBLIC_ORIGIN`, ứng dụng dùng `Host` và `X-Forwarded-Proto` để kiểm tra nguồn yêu cầu. Cấu hình proxy chỉ nhận tên miền hợp lệ và đặt lại hai header này theo tên miền và giao thức thực tế. Hỗ trợ WebSocket cho terminal và tắt buffering cho luồng sự kiện. Thay tên miền ví dụ trong ENV_FILE bằng tên miền thật.
 
 ## Kiểm tra sau triển khai
 

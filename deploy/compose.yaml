@@ -11,7 +11,6 @@ services:
       MONGODB_URI: mongodb://mongo:27017/vpscope
       MONGODB_DATABASE: vpscope
       VPSCOPE_ENCRYPTION_KEY: ${VPSCOPE_ENCRYPTION_KEY:?missing encryption key}
-      VPSCOPE_PUBLIC_ORIGIN: ${VPSCOPE_PUBLIC_ORIGIN:?missing public origin}
     ports:
       - "127.0.0.1:${HOST_PORT:?missing host port}:4173"
     depends_on:
