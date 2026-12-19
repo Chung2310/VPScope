@@ -1,7 +1,8 @@
 ﻿import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
-import { MongoClient, type Collection, type Document } from 'mongodb';
+import { setTimeout as delay } from 'node:timers/promises';
+import { MongoNetworkError, MongoServerSelectionError, MongoClient, type Collection, type Document } from 'mongodb';
 import type {
   ContainerRecord,
   AlertChannelConfiguration,
@@ -232,6 +233,22 @@ function publicReportRecord(document: StoredRecord): StatusReportRecord {
   };
 }
 
+async function retryMongoStartup(operation: () => Promise<unknown>): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await operation();
+      return;
+    } catch (error) {
+      if (attempt >= 3 || !(error instanceof MongoNetworkError || error instanceof MongoServerSelectionError)) {
+        throw error;
+      }
+      const delayMs = attempt * 2000;
+      logger.warn('mongodb.startup.retry', { attempt, delayMs, reason: error.name });
+      await delay(delayMs);
+    }
+  }
+}
+
 export async function connectStore(): Promise<VpscopeStore> {
   encryptionKey();
   const uri = process.env.MONGODB_URI ?? 'mongodb://localhost:27017/igen-erp';
@@ -249,7 +266,7 @@ export async function connectStore(): Promise<VpscopeStore> {
   });
 
   try {
-    await mongoClient.connect();
+    await retryMongoStartup(() => mongoClient.connect());
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 18) {
       throw new Error('MongoDB authentication failed. Check credentials and authSource.');
@@ -311,50 +328,52 @@ export async function connectStore(): Promise<VpscopeStore> {
     );
   }
 
-  await Promise.all([
-    users.createIndex({ email: 1 }, { unique: true }),
-    sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    sessions.createIndex({ userId: 1 }),
-    subscriptions.createIndex({ ownerId: 1 }, { unique: true }),
-    billingOrders.createIndex({ ownerId: 1, status: 1, createdAt: -1 }),
-    deploymentHooks.createIndex({ ownerId: 1, createdAt: -1 }),
-    deploymentHooks.createIndex({ tokenHash: 1 }, { unique: true }),
-    workspaceMembers.createIndex({ memberUserId: 1 }, { unique: true }),
-    workspaceMembers.createIndex({ ownerId: 1, memberUserId: 1 }, { unique: true }),
-    quotaLocks.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    servers.createIndex({ ownerId: 1, _id: 1 }),
-    containers.createIndex({ serverId: 1 }),
-    containers.createIndex({ ownerId: 1, serverId: 1 }),
-    ports.createIndex({ serverId: 1 }),
-    ports.createIndex({ ownerId: 1, serverId: 1 }),
-    networks.createIndex({ serverId: 1 }),
-    networks.createIndex({ ownerId: 1, serverId: 1 }),
-    monitors.createIndex({ status: 1 }),
-    monitors.createIndex({ ownerId: 1, status: 1 }),
-    monitors.createIndex({ nextCheckAt: 1 }),
-    monitorResults.createIndex({ ownerId: 1, monitorId: 1, checkedAt: -1 }),
-    incidents.createIndex({ status: 1 }),
-    incidents.createIndex({ ownerId: 1, status: 1 }),
-    incidents.createIndex({ serverId: 1, containerDockerId: 1, status: 1 }),
-    incidents.createIndex({ ownerId: 1, serverId: 1, containerDockerId: 1, status: 1 }),
-    incidents.createIndex({ ownerId: 1, groupId: 1, startedAt: 1 }),
-    maintenanceWindows.createIndex({ ownerId: 1, endsAt: 1, summaryClaimedAt: 1 }),
-    maintenanceWindows.createIndex({ ownerId: 1, serverId: 1, startsAt: 1, endsAt: 1 }),
-    statusReports.createIndex({ ownerId: 1, createdAt: -1 }),
-    statusReports.createIndex({ token: 1 }, { unique: true }),
-    reportCreations.createIndex({ ownerId: 1, createdAt: -1 }),
-    feedback.createIndex({ createdAt: -1 }),
-    feedback.createIndex({ ownerId: 1, createdAt: -1 }),
-    feedback.createIndex({ status: 1, createdAt: -1 }),
-    sshConnections.createIndex({ host: 1, port: 1, username: 1 }),
-    sshConnections.createIndex({ ownerId: 1, serverId: 1 }),
-    alertChannels.createIndex({ enabled: 1 }),
-    alertChannels.createIndex({ ownerId: 1, createdAt: 1 }),
-    alertRetries.createIndex({ ownerId: 1, channelId: 1, incidentId: 1 }, { unique: true }),
-    alertRetries.createIndex({ status: 1, nextAttemptAt: 1, leaseUntil: 1 }),
-    alertRetries.createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 }),
-    systemMetadata.updateOne({ _id: 'legacy-owner' }, { $setOnInsert: { kind: 'legacy-owner' } }, { upsert: true }),
-  ]);
+  // Avoid opening dozens of connections while building indexes on a shared server.
+  const setupSteps = [
+    () => users.createIndex({ email: 1 }, { unique: true }),
+    () => sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    () => sessions.createIndex({ userId: 1 }),
+    () => subscriptions.createIndex({ ownerId: 1 }, { unique: true }),
+    () => billingOrders.createIndex({ ownerId: 1, status: 1, createdAt: -1 }),
+    () => deploymentHooks.createIndex({ ownerId: 1, createdAt: -1 }),
+    () => deploymentHooks.createIndex({ tokenHash: 1 }, { unique: true }),
+    () => workspaceMembers.createIndex({ memberUserId: 1 }, { unique: true }),
+    () => workspaceMembers.createIndex({ ownerId: 1, memberUserId: 1 }, { unique: true }),
+    () => quotaLocks.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    () => servers.createIndex({ ownerId: 1, _id: 1 }),
+    () => containers.createIndex({ serverId: 1 }),
+    () => containers.createIndex({ ownerId: 1, serverId: 1 }),
+    () => ports.createIndex({ serverId: 1 }),
+    () => ports.createIndex({ ownerId: 1, serverId: 1 }),
+    () => networks.createIndex({ serverId: 1 }),
+    () => networks.createIndex({ ownerId: 1, serverId: 1 }),
+    () => monitors.createIndex({ status: 1 }),
+    () => monitors.createIndex({ ownerId: 1, status: 1 }),
+    () => monitors.createIndex({ nextCheckAt: 1 }),
+    () => monitorResults.createIndex({ ownerId: 1, monitorId: 1, checkedAt: -1 }),
+    () => incidents.createIndex({ status: 1 }),
+    () => incidents.createIndex({ ownerId: 1, status: 1 }),
+    () => incidents.createIndex({ serverId: 1, containerDockerId: 1, status: 1 }),
+    () => incidents.createIndex({ ownerId: 1, serverId: 1, containerDockerId: 1, status: 1 }),
+    () => incidents.createIndex({ ownerId: 1, groupId: 1, startedAt: 1 }),
+    () => maintenanceWindows.createIndex({ ownerId: 1, endsAt: 1, summaryClaimedAt: 1 }),
+    () => maintenanceWindows.createIndex({ ownerId: 1, serverId: 1, startsAt: 1, endsAt: 1 }),
+    () => statusReports.createIndex({ ownerId: 1, createdAt: -1 }),
+    () => statusReports.createIndex({ token: 1 }, { unique: true }),
+    () => reportCreations.createIndex({ ownerId: 1, createdAt: -1 }),
+    () => feedback.createIndex({ createdAt: -1 }),
+    () => feedback.createIndex({ ownerId: 1, createdAt: -1 }),
+    () => feedback.createIndex({ status: 1, createdAt: -1 }),
+    () => sshConnections.createIndex({ host: 1, port: 1, username: 1 }),
+    () => sshConnections.createIndex({ ownerId: 1, serverId: 1 }),
+    () => alertChannels.createIndex({ enabled: 1 }),
+    () => alertChannels.createIndex({ ownerId: 1, createdAt: 1 }),
+    () => alertRetries.createIndex({ ownerId: 1, channelId: 1, incidentId: 1 }, { unique: true }),
+    () => alertRetries.createIndex({ status: 1, nextAttemptAt: 1, leaseUntil: 1 }),
+    () => alertRetries.createIndex({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 }),
+    () => systemMetadata.updateOne({ _id: 'legacy-owner' }, { $setOnInsert: { kind: 'legacy-owner' } }, { upsert: true }),
+  ];
+  for (const step of setupSteps) await retryMongoStartup(step);
 
   async function runWithQuotaLocks<T>(ownerIds: string[], action: () => Promise<T>): Promise<T> {
     const lockIds = [...new Set(ownerIds.filter(Boolean))].sort();
@@ -405,7 +424,7 @@ export async function connectStore(): Promise<VpscopeStore> {
       await monitorResults.dropIndex('checkedAt_1').catch(() => undefined);
     }
   }
-  await monitorResults.createIndex({ checkedAt: 1 }, { expireAfterSeconds: monitorResultTtlSeconds });
+  await retryMongoStartup(() => monitorResults.createIndex({ checkedAt: 1 }, { expireAfterSeconds: monitorResultTtlSeconds }));
 
   const seedEnabled = process.env.VPSCOPE_SEED_DEMO === 'true'
     || (process.env.VPSCOPE_SEED_DEMO !== 'false' && process.env.NODE_ENV !== 'production');
