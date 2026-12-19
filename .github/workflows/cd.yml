@@ -37,6 +37,7 @@ jobs:
   deploy:
     if: github.event_name == 'push'
     needs: image
+    environment: ${{ github.ref_name == 'production' && 'production' || 'staging' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -47,18 +48,17 @@ jobs:
       - name: Deploy to VPS
         shell: bash
         env:
-          SSH_HOST: ${{ secrets[github.ref_name == 'production' && 'SSH_HOST_PROD' || 'SSH_HOST'] }}
-          SSH_USER: ${{ secrets[github.ref_name == 'production' && 'SSH_USER_PROD' || 'SSH_USER'] }}
-          SSH_KEY: ${{ secrets[github.ref_name == 'production' && 'SSH_KEY_PROD' || 'SSH_KEY'] }}
-          SSH_PORT: ${{ secrets[github.ref_name == 'production' && 'SSH_PORT_PROD' || 'SSH_PORT'] || '22' }}
-          HOST_KEYS: ${{ secrets[github.ref_name == 'production' && 'SSH_KNOWN_HOSTS_PROD' || 'SSH_KNOWN_HOSTS'] }}
-          SETTINGS: ${{ secrets[github.ref_name == 'production' && 'ENV_FILE_PROD' || 'ENV_FILE'] }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          ENV_FILE: ${{ secrets.ENV_FILE }}
           IMAGE: ${{ needs.image.outputs.ref }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           umask 077
-          : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_KEY:?}" "${HOST_KEYS:?}" "${SETTINGS:?}"
+          : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_KEY:?}" "${ENV_FILE:?}"
           stage=staging
           port=14173
           if [[ "$GITHUB_REF_NAME" == production ]]; then stage=production; port=14174; fi
@@ -67,12 +67,16 @@ jobs:
           project="vpscope-$stage"
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/vpscope
-          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
-          opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/vpscope)
+          opts=(-o BatchMode=yes -i ~/.ssh/vpscope)
+          if [[ -f deploy/known_hosts ]]; then
+            opts+=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/deploy/known_hosts")
+          else
+            opts+=(-o StrictHostKeyChecking=accept-new)
+          fi
           remote="$SSH_USER@$SSH_HOST"
           sshcmd=(ssh "${opts[@]}" -p "$SSH_PORT" "$remote")
           "${sshcmd[@]}" "umask 077; mkdir -p '$release'"
-          printf '%s\n' "$SETTINGS" | "${sshcmd[@]}" "umask 077; cat > '$release/.env'"
+          printf '%s\n' "$ENV_FILE" | "${sshcmd[@]}" "umask 077; cat > '$release/.env'"
           scp "${opts[@]}" -P "$SSH_PORT" deploy/compose.yaml "$remote:$release/compose.yaml"
           printf 'VPSCOPE_IMAGE=%s\nHOST_PORT=%s\n' "$IMAGE" "$port" | "${sshcmd[@]}" "cat > '$release/image.env'"
           printf '%s' "$REGISTRY_TOKEN" | "${sshcmd[@]}" "set -eu; cd '$release'; export DOCKER_CONFIG=\$(mktemp -d); trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT; docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin; docker compose -p '$project' --env-file .env --env-file image.env pull"

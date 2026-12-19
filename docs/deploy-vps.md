@@ -10,7 +10,9 @@
 ## Cấu hình một lần
 
 1. Trên VPS Linux x86-64, cài Docker Engine và Docker Compose v2 có hỗ trợ `up --wait`. Cho tài khoản SSH quyền chạy Docker và ghi vào thư mục triển khai tương ứng.
-2. Trong GitHub Actions secrets của repo VPScope, tạo `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SSH_KNOWN_HOSTS`, `ENV_FILE` cho staging. Production dùng cùng tên có hậu tố `_PROD`. Nếu dùng SSH khác cổng 22, đặt thêm `SSH_PORT` hoặc `SSH_PORT_PROD`. Secret known_hosts chứa dòng khóa máy chủ đã đối chiếu với VPS, gồm cả `[host]:port` nếu dùng cổng riêng.
+2. Trong GitHub Actions, tạo các secret `SSH_HOST`, `SSH_KEY` (khóa riêng), `SSH_PORT` (mặc định `22`), `SSH_USER` và `ENV_FILE`. Nhánh `develop` dùng GitHub Environment `staging`, nhánh `production` dùng `production`. Đặt các giá trị riêng trong từng Environment. Secret cấp repository được dùng chung nếu Environment không ghi đè. Khi chuyển từ cấu hình cũ, hãy tạo secret cho production với tên mới trước khi push vào nhánh này.
+
+   Để xác minh máy chủ ngay từ lần kết nối đầu tiên, thêm khóa công khai của các VPS đã đối chiếu vào `deploy/known_hosts` theo định dạng OpenSSH, dùng `[host]:port` nếu cổng khác 22. Khi thiếu tệp này, mỗi runner mới tự chấp nhận khóa lần đầu và chỉ phát hiện thay đổi trong cùng lần chạy.
 3. Mỗi secret ENV_FILE chứa nội dung dotenv của riêng VPScope. Ví dụ production:
 
 ~~~dotenv
