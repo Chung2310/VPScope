@@ -77,9 +77,9 @@ jobs:
           sshcmd=(ssh "${opts[@]}" -p "$SSH_PORT" "$remote")
           "${sshcmd[@]}" "umask 077; mkdir -p '$release'"
           printf '%s\n' "$ENV_FILE" | "${sshcmd[@]}" "umask 077; cat > '$release/.env'"
-          scp "${opts[@]}" -P "$SSH_PORT" deploy/compose.yaml "$remote:$release/compose.yaml"
+          scp "${opts[@]}" -P "$SSH_PORT" deploy/compose.yaml deploy/pull.sh "$remote:$release/"
           printf 'VPSCOPE_IMAGE=%s\nHOST_PORT=%s\n' "$IMAGE" "$port" | "${sshcmd[@]}" "cat > '$release/image.env'"
-          printf '%s' "$REGISTRY_TOKEN" | "${sshcmd[@]}" "set -eu; cd '$release'; export DOCKER_CONFIG=\$(mktemp -d); trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT; docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin; docker compose -p '$project' --env-file .env --env-file image.env pull"
+          printf '%s' "$REGISTRY_TOKEN" | "${sshcmd[@]}" "cd '$release' && bash pull.sh '$project' '$GITHUB_ACTOR'"
           "${sshcmd[@]}" bash -s -- "$base" "$release" "$project" <<'REMOTE'
           set -euo pipefail
           base=$1; release=$2; project=$3
