@@ -17,10 +17,16 @@ jobs:
       packages: write
     outputs:
       ref: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+      release: ${{ steps.name.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - id: name
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          branch="${GITHUB_BASE_REF:-$GITHUB_REF_NAME}"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "branch=$image:$branch" >> "$GITHUB_OUTPUT"
+          echo "release=$image:$branch-${GITHUB_SHA:0:8}-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - if: github.event_name == 'push'
         uses: docker/login-action@v3
@@ -33,7 +39,10 @@ jobs:
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.name.outputs.image }}:sha-${{ github.sha }}
+          tags: |
+            ${{ steps.name.outputs.branch }}
+            ${{ steps.name.outputs.release }}
+            ${{ steps.name.outputs.image }}:sha-${{ github.sha }}
   deploy:
     if: github.event_name == 'push'
     needs: image
@@ -54,14 +63,15 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           ENV_FILE: ${{ secrets.ENV_FILE }}
           IMAGE: ${{ needs.image.outputs.ref }}
+          RELEASE_IMAGE: ${{ needs.image.outputs.release }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           umask 077
           : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_KEY:?}" "${ENV_FILE:?}"
           stage=staging
-          port=14173
-          if [[ "$GITHUB_REF_NAME" == production ]]; then stage=production; port=14174; fi
+          bind_ip=0.0.0.0
+          if [[ "$GITHUB_REF_NAME" == production ]]; then stage=production; bind_ip=127.0.0.1; fi
           base="/opt/vpscope/$stage"
           release="$base/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           project="vpscope-$stage"
@@ -78,8 +88,8 @@ jobs:
           "${sshcmd[@]}" "umask 077; mkdir -p '$release'"
           printf '%s\n' "$ENV_FILE" | "${sshcmd[@]}" "umask 077; cat > '$release/.env'"
           scp "${opts[@]}" -P "$SSH_PORT" deploy/compose.yaml deploy/pull.sh "$remote:$release/"
-          printf 'VPSCOPE_IMAGE=%s\nHOST_PORT=%s\n' "$IMAGE" "$port" | "${sshcmd[@]}" "cat > '$release/image.env'"
-          printf '%s' "$REGISTRY_TOKEN" | "${sshcmd[@]}" "cd '$release' && bash pull.sh '$project' '$GITHUB_ACTOR'"
+          printf 'VPSCOPE_IMAGE=%s\nVPSCOPE_HOST_IP=%s\nVPSCOPE_CONTAINER=%s\n' "$RELEASE_IMAGE" "$bind_ip" "$project" | "${sshcmd[@]}" "cat > '$release/image.env'"
+          printf '%s' "$REGISTRY_TOKEN" | "${sshcmd[@]}" "cd '$release' && bash pull.sh '$project' '$GITHUB_ACTOR' '$IMAGE' '$RELEASE_IMAGE'"
           "${sshcmd[@]}" bash -s -- "$base" "$release" "$project" <<'REMOTE'
           set -euo pipefail
           base=$1; release=$2; project=$3
@@ -87,6 +97,7 @@ jobs:
             (cd "$1" && docker compose -p "$project" --env-file .env --env-file image.env up -d --pull never --wait --wait-timeout 150)
           }
           if apply "$release"; then
+            docker ps --filter "name=^/${project}$" --format 'Container {{.Names}} | Image {{.Image}} | Ports {{.Ports}}' || true
             ln -sfn "$release" "$base/current"
             # Keep the current and immediately preceding releases for recovery.
             mapfile -t old < <(ls -1dt "$base"/releases/* | tail -n +3)

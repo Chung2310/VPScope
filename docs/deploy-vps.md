@@ -2,10 +2,14 @@
 
 Đặt mã nguồn VPScope ở thư mục gốc của repository GitHub. Pull request vào `develop` hoặc `production` sẽ build image, gồm kiểm tra TypeScript và build Vite. Push lên hai nhánh này sẽ xuất bản image vào GHCR rồi triển khai đúng digest vừa build.
 
-| Nhánh | Thư mục trên VPS | Cổng cho reverse proxy |
+| Nhánh | Container | Địa chỉ trên VPS |
 | --- | --- | --- |
-| develop | /opt/vpscope/staging | 127.0.0.1:14173 |
-| production | /opt/vpscope/production | 127.0.0.1:14174 |
+| develop | vpscope-staging | 0.0.0.0:${VPSCOPE_PORT} |
+| production | vpscope-production | 127.0.0.1:${VPSCOPE_PORT} |
+
+Đặt `VPSCOPE_PORT` trong `ENV_FILE` của từng môi trường. Chọn hai cổng khác nhau nếu cùng VPS. Cổng này dùng cho cả ứng dụng và cổng Docker công bố. Ví dụ với `VPSCOPE_PORT=4173` trên staging, truy cập `http://IP_VPS:4173` nếu firewall cho phép. Hạn chế IP nguồn được truy cập. HTTP không mã hóa thông tin đăng nhập và trình duyệt không gửi cookie Secure qua HTTP trên IP công khai. Dùng HTTPS để đăng nhập an toàn.
+
+GHCR có tag theo nhánh và tag riêng cho từng bản build, ví dụ `ghcr.io/chung2310/vpscope:develop-abc12345-25.1`. VPS tải theo digest rồi gắn tag của bản build để dễ nhận diện và giữ đúng phiên bản khi rollback.
 
 ## Cấu hình một lần
 
@@ -16,6 +20,7 @@
 3. Mỗi secret ENV_FILE chứa nội dung dotenv của riêng VPScope. Ví dụ production:
 
 ~~~dotenv
+VPSCOPE_PORT=4173
 MONGODB_URI=mongodb://mongodb/vpscope
 # Tùy chọn khi triển khai. MoMo cần URL HTTPS này để hoạt động.
 VPSCOPE_PUBLIC_ORIGIN=https://vpscope.example.com
@@ -25,7 +30,7 @@ VPSCOPE_ENCRYPTION_KEY=<khóa-32-byte-dạng-base64>
 VPSCOPE_REGISTRATION_TOKEN=<mã-đăng-ký-riêng>
 ~~~
 
-Đặt `MONGODB_URI` trong `ENV_FILE` theo địa chỉ MongoDB hiện có. Nếu cần, thêm `MONGODB_USER`, `MONGODB_PASSWORD` và `MONGODB_AUTH_SOURCE`. Tên database lấy từ URI trừ khi có `MONGODB_DATABASE`. Compose chỉ chạy ứng dụng trên mạng Docker có sẵn `default_network` của ERP. Với URI trên, MongoDB cần có tên hoặc bí danh `mongodb` trên cùng mạng. API dùng cổng 4173 trong mạng Docker và chỉ công bố cổng trên VPS qua `127.0.0.1` theo bảng trên.
+Đặt `MONGODB_URI` trong `ENV_FILE` theo địa chỉ MongoDB hiện có. Nếu cần, thêm `MONGODB_USER`, `MONGODB_PASSWORD` và `MONGODB_AUTH_SOURCE`. Tên database lấy từ URI trừ khi có `MONGODB_DATABASE`. Compose chỉ chạy ứng dụng trên mạng Docker có sẵn `default_network` của ERP. Với URI trên, MongoDB cần có tên hoặc bí danh `mongodb` trên cùng mạng.
 
 Giữ nguyên `VPSCOPE_ENCRYPTION_KEY` của dữ liệu hiện có và sao lưu khóa. Với môi trường mới, tạo khóa một lần bằng `openssl rand -base64 32`.
 
@@ -35,7 +40,7 @@ Giữ nguyên `VPSCOPE_ENCRYPTION_KEY` của dữ liệu hiện có và sao lưu
 
 Pipeline chờ endpoint `/api/v1/health` trả thành công, bao gồm kiểm tra kết nối MongoDB. Thư mục `current` trỏ tới bản vừa triển khai thành công. Khi cập nhật thất bại, pipeline thử chạy lại image và cấu hình của bản thành công trước đó. Việc quay lại image không khôi phục dữ liệu MongoDB.
 
-Trên VPS, dùng `curl -fsS http://127.0.0.1:14173/api/v1/health` cho staging hoặc thay cổng bằng `14174` cho production. Để đọc log production:
+Trên VPS, xem cổng bằng `docker port vpscope-staging` hoặc `docker port vpscope-production`. Kiểm tra `http://127.0.0.1:<VPSCOPE_PORT>/api/v1/health`. Để đọc log production:
 
 ~~~sh
 cd /opt/vpscope/production/current

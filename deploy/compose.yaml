@@ -1,16 +1,16 @@
 services:
   app:
-    image: ${VPSCOPE_IMAGE:?missing image digest}
+    image: ${VPSCOPE_IMAGE:?missing image tag}
+    container_name: ${VPSCOPE_CONTAINER:?missing container name}
     restart: unless-stopped
     env_file: .env
     networks:
       - default_network
     ports:
-      - "127.0.0.1:${HOST_PORT:?missing host port}:4173"
+      - "${VPSCOPE_HOST_IP:-127.0.0.1}:${VPSCOPE_PORT:?set VPSCOPE_PORT in ENV_FILE}:${VPSCOPE_PORT:?set VPSCOPE_PORT in ENV_FILE}"
     environment:
       NODE_ENV: production
       VPSCOPE_SEED_DEMO: "false"
-      VPSCOPE_PORT: "4173"
       VPSCOPE_BIND_ADDRESS: 0.0.0.0
       VPSCOPE_ENCRYPTION_KEY: ${VPSCOPE_ENCRYPTION_KEY:?missing encryption key}
     healthcheck:
