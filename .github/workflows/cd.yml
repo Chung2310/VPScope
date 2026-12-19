@@ -92,6 +92,16 @@ jobs:
             mapfile -t old < <(ls -1dt "$base"/releases/* | tail -n +3)
             for dir in "${old[@]}"; do rm -f "$dir/.env"; done
           else
+            # Only emit fixed diagnostic labels. Logs and inspect data may contain secrets.
+            id=$(cd "$release" && docker compose -p "$project" --env-file .env --env-file image.env ps -aq app) || id=
+            if [[ -n "$id" ]]; then
+              docker inspect -f 'state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' "$id" || true
+              docker inspect -f '{{if .State.Health}}{{range .State.Health.Log}}{{println .Output}}{{end}}{{end}}' "$id" |
+                grep -Ex 'HTTP [0-9]{3}|probe timeout|API unreachable' | tail -3 || true
+              docker logs --tail 100 "$id" 2>&1 |
+                grep -Eo 'Set VPSCOPE_ENCRYPTION_KEY to a base64-encoded 32-byte key|Set both MONGODB_USER and MONGODB_PASSWORD|MongoDB authentication failed|MongoDB server selection failed|Could not connect to MongoDB|MongoParseError|MongoServerError|not authorized on|IndexOptionsConflict|IndexKeySpecsConflict|E11000|EADDRINUSE|ERR_MODULE_NOT_FOUND|api\.listen\.failed|api\.started' |
+                sort -u || true
+            fi
             if [[ -L "$base/current" ]]; then apply "$base/current"; fi
             exit 1
           fi

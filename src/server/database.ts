@@ -250,7 +250,13 @@ export async function connectStore(): Promise<VpscopeStore> {
 
   try {
     await mongoClient.connect();
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 18) {
+      throw new Error('MongoDB authentication failed. Check credentials and authSource.');
+    }
+    if (error instanceof Error && error.name === 'MongoServerSelectionError') {
+      throw new Error('MongoDB server selection failed. Check host, port, TLS and replica set.');
+    }
     throw new Error('Could not connect to MongoDB. Check MONGODB_URI and make sure MongoDB is running.');
   }
 

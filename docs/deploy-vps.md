@@ -16,7 +16,7 @@
 3. Mỗi secret ENV_FILE chứa nội dung dotenv của riêng VPScope. Ví dụ production:
 
 ~~~dotenv
-MONGODB_URI=mongodb://127.0.0.1:27017/your_database
+MONGODB_URI=mongodb://mongodb/vpscope
 # Tùy chọn khi triển khai. MoMo cần URL HTTPS này để hoạt động.
 VPSCOPE_PUBLIC_ORIGIN=https://vpscope.example.com
 VPSCOPE_TERMINAL_ORIGINS=https://vpscope.example.com
@@ -25,7 +25,7 @@ VPSCOPE_ENCRYPTION_KEY=<khóa-32-byte-dạng-base64>
 VPSCOPE_REGISTRATION_TOKEN=<mã-đăng-ký-riêng>
 ~~~
 
-Đặt `MONGODB_URI` trong `ENV_FILE` theo địa chỉ MongoDB hiện có. Nếu cần, thêm `MONGODB_USER`, `MONGODB_PASSWORD` và `MONGODB_AUTH_SOURCE`. Tên database lấy từ URI trừ khi có `MONGODB_DATABASE`. Compose chỉ chạy ứng dụng và dùng mạng host trên Linux để `localhost` trỏ tới VPS. API chỉ lắng nghe trên `127.0.0.1` theo bảng trên.
+Đặt `MONGODB_URI` trong `ENV_FILE` theo địa chỉ MongoDB hiện có. Nếu cần, thêm `MONGODB_USER`, `MONGODB_PASSWORD` và `MONGODB_AUTH_SOURCE`. Tên database lấy từ URI trừ khi có `MONGODB_DATABASE`. Compose chỉ chạy ứng dụng trên mạng Docker có sẵn `default_network` của ERP. Với URI trên, MongoDB cần có tên hoặc bí danh `mongodb` trên cùng mạng. API dùng cổng 4173 trong mạng Docker và chỉ công bố cổng trên VPS qua `127.0.0.1` theo bảng trên.
 
 Giữ nguyên `VPSCOPE_ENCRYPTION_KEY` của dữ liệu hiện có và sao lưu khóa. Với môi trường mới, tạo khóa một lần bằng `openssl rand -base64 32`.
 

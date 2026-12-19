@@ -3,17 +3,36 @@ services:
     image: ${VPSCOPE_IMAGE:?missing image digest}
     restart: unless-stopped
     env_file: .env
-    # Allow a localhost MongoDB URI to reach the Linux VPS loopback interface.
-    network_mode: host
+    networks:
+      - default_network
+    ports:
+      - "127.0.0.1:${HOST_PORT:?missing host port}:4173"
     environment:
       NODE_ENV: production
       VPSCOPE_SEED_DEMO: "false"
-      VPSCOPE_PORT: ${HOST_PORT:?missing host port}
-      VPSCOPE_BIND_ADDRESS: 127.0.0.1
+      VPSCOPE_PORT: "4173"
+      VPSCOPE_BIND_ADDRESS: 0.0.0.0
       VPSCOPE_ENCRYPTION_KEY: ${VPSCOPE_ENCRYPTION_KEY:?missing encryption key}
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:' + process.env.VPSCOPE_PORT + '/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch('http://127.0.0.1:' + process.env.VPSCOPE_PORT + '/api/v1/health', { signal: AbortSignal.timeout(4000) })
+            .then(r => {
+              console.log('HTTP', r.status);
+              process.exit(r.status === 200 ? 0 : 1);
+            })
+            .catch(e => {
+              console.error(e.name === 'TimeoutError' ? 'probe timeout' : 'API unreachable');
+              process.exit(1);
+            });
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 20s
+
+networks:
+  default_network:
+    external: true
