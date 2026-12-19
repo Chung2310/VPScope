@@ -1,0 +1,37 @@
+# Triển khai VPScope qua GitHub Actions
+
+Đặt mã nguồn VPScope ở thư mục gốc của repository GitHub. Pull request vào `develop` hoặc `production` sẽ build image, gồm kiểm tra TypeScript và build Vite. Push lên hai nhánh này sẽ xuất bản image vào GHCR rồi triển khai đúng digest vừa build.
+
+| Nhánh | Thư mục trên VPS | Cổng cho reverse proxy |
+| --- | --- | --- |
+| develop | /opt/vpscope/staging | 127.0.0.1:14173 |
+| production | /opt/vpscope/production | 127.0.0.1:14174 |
+
+## Cấu hình một lần
+
+1. Trên VPS Linux x86-64, cài Docker Engine và Docker Compose v2 có hỗ trợ `up --wait`. Cho tài khoản SSH quyền chạy Docker và ghi vào thư mục triển khai tương ứng.
+2. Trong GitHub Actions secrets của repo VPScope, tạo `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SSH_KNOWN_HOSTS`, `ENV_FILE` cho staging. Production dùng cùng tên có hậu tố `_PROD`. Nếu dùng SSH khác cổng 22, đặt thêm `SSH_PORT` hoặc `SSH_PORT_PROD`. Secret known_hosts chứa dòng khóa máy chủ đã đối chiếu với VPS, gồm cả `[host]:port` nếu dùng cổng riêng.
+3. Mỗi secret ENV_FILE chứa nội dung dotenv của riêng VPScope. Ví dụ production:
+
+~~~dotenv
+VPSCOPE_PUBLIC_ORIGIN=https://vpscope.example.com
+VPSCOPE_TERMINAL_ORIGINS=https://vpscope.example.com
+VPSCOPE_COOKIE_SECURE=true
+VPSCOPE_ENCRYPTION_KEY=<khóa-32-byte-dạng-base64>
+VPSCOPE_REGISTRATION_TOKEN=<mã-đăng-ký-riêng>
+~~~
+
+Tạo khóa bằng `openssl rand -base64 32` một lần cho mỗi môi trường. Giữ nguyên khóa qua các lần deploy và sao lưu cùng dữ liệu. Nếu di chuyển dữ liệu hiện có, sử dụng đúng khóa mã hóa của dữ liệu đó. Compose tạo MongoDB riêng trong mạng Docker và volume riêng cho từng môi trường. Để trống các biến xác thực MongoDB trong ENV_FILE với cấu hình này.
+
+4. Trỏ tên miền tới VPS và cấu hình reverse proxy HTTPS tới cổng trong bảng. Chuyển tiếp Host, X-Forwarded-Proto, hỗ trợ WebSocket cho terminal và tắt buffering cho luồng sự kiện. Thay tên miền ví dụ trong ENV_FILE bằng tên miền thật.
+
+## Kiểm tra sau triển khai
+
+Pipeline chờ endpoint `/api/v1/health` trả thành công, bao gồm kiểm tra kết nối MongoDB. Thư mục `current` trỏ tới bản vừa triển khai thành công. Khi cập nhật thất bại, pipeline thử chạy lại image và cấu hình của bản thành công trước đó. Việc quay lại image không khôi phục dữ liệu MongoDB.
+
+Trên VPS, dùng `curl -fsS http://127.0.0.1:14173/api/v1/health` cho staging hoặc thay cổng bằng `14174` cho production. Để đọc log production:
+
+~~~sh
+cd /opt/vpscope/production/current
+docker compose -p vpscope-production --env-file .env --env-file image.env logs --tail=100 app
+~~~

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f9" />
+    <meta name="robots" content="index, follow" />
+    <meta name="description" content="Theo dõi VPS, Docker, monitor và sự cố hạ tầng trong một bảng điều khiển. Bắt đầu với gói Free của VPScope." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="VPScope" />
+    <meta property="og:title" content="VPScope — Theo dõi VPS và Docker" />
+    <meta property="og:description" content="Theo dõi VPS, Docker, monitor và sự cố hạ tầng trong một bảng điều khiển. Bắt đầu với gói Free của VPScope." />
+    <meta name="twitter:card" content="summary" />
+    <title>VPScope — Theo dõi VPS và Docker</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/client/styles.css" />
+    <link rel="stylesheet" href="/src/client/landing.css" />
+  </head>
+  <body>
+    <div class="landing-root" id="landing-root" hidden></div>
+    <div class="app-shell" id="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="/" data-view="overview" aria-label="Tổng quan VPScope">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span class="brand-name">vpscope</span>
+          <span class="brand-version">BETA</span>
+        </a>
+
+        <button class="workspace-switcher" type="button" data-view="settings" aria-label="Mở cài đặt không gian làm việc">
+          <span class="workspace-avatar">A</span>
+          <span class="workspace-copy"><strong id="workspace-name">VPScope</strong><small id="workspace-context-label">Không gian cá nhân</small></span>
+          <svg class="small-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>
+        </button>
+
+        <nav class="primary-nav" aria-label="Điều hướng chính">
+          <div class="nav-section-label">KHÔNG GIAN LÀM VIỆC</div>
+          <button class="nav-link active" data-view="overview" type="button" aria-label="Tổng quan" title="Tổng quan"><span class="nav-icon" data-icon="overview"></span><span>Tổng quan</span></button>
+          <button class="nav-link" data-view="servers" type="button" aria-label="VPS" title="VPS"><span class="nav-icon" data-icon="server"></span><span>VPS</span><span class="nav-count" id="nav-server-count">4</span></button>
+
+          <div class="nav-section-label nav-section-spaced">GIÁM SÁT HẠ TẦNG</div>
+          <button class="nav-link" data-view="containers" type="button" aria-label="Container" title="Container"><span class="nav-icon" data-icon="container"></span><span>Container</span></button>
+          <button class="nav-link" data-view="ports" type="button" aria-label="Port" title="Port"><span class="nav-icon" data-icon="ports"></span><span>Port</span><span class="nav-alert-dot"></span></button>
+          <button class="nav-link" data-view="networks" type="button" aria-label="Mạng Docker" title="Mạng Docker"><span class="nav-icon" data-icon="network"></span><span>Mạng Docker</span></button>
+          <button class="nav-link" data-view="incidents" type="button" aria-label="Sự cố" title="Sự cố"><span class="nav-icon" data-icon="incident"></span><span>Sự cố</span><span class="nav-count nav-count-alert" id="nav-incident-count">3</span></button>
+
+          <div class="nav-section-label nav-section-spaced">TÙY CHỈNH</div>
+          <button class="nav-link" data-view="domains" type="button" aria-label="Tên miền" title="Tên miền"><span class="nav-icon" data-icon="networks"></span><span>Tên miền</span></button>
+          <button class="nav-link" data-view="reports" type="button" aria-label="Báo cáo khách hàng" title="Báo cáo khách hàng"><span class="nav-icon" data-icon="reports"></span><span>Báo cáo khách hàng</span></button>
+          <button class="nav-link" data-view="billing" type="button" aria-label="Gói dịch vụ" title="Gói dịch vụ"><span class="nav-icon" data-icon="plan"></span><span>Gói dịch vụ</span></button>
+          <button class="nav-link" data-view="settings" type="button" aria-label="Cài đặt" title="Cài đặt"><span class="nav-icon" data-icon="settings"></span><span>Cài đặt</span></button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="plan-card">
+            <div class="plan-icon"><span></span></div>
+            <div class="plan-copy"><strong id="sidebar-plan-name">Free</strong><small>Gói dịch vụ hiện tại</small></div>
+            <button class="plan-link" type="button" data-action="plan-info">Xem và đổi gói <span>→</span></button>
+          </div>
+          <a class="help-link" href="mailto:support@vpscope.dev"><span data-icon="help"></span>Trợ giúp <span class="help-shortcut">?</span></a>
+          <button class="profile-row" type="button" data-action="logout" aria-label="Đăng xuất">
+            <span class="profile-avatar" id="profile-avatar">VP</span>
+            <span><strong id="profile-name">Tài khoản</strong><small id="profile-email"></small></span>
+            <span class="profile-more">Thoát</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="breadcrumbs"><span>VPScope</span><span class="crumb-slash">/</span><strong id="breadcrumb-current">Tổng quan</strong></div>
+          <div class="topbar-actions">
+            <span class="demo-indicator live-indicator live-connecting" id="live-status"><i></i><span>Đang kết nối trực tiếp</span></span>
+            <button class="topbar-icon" type="button" aria-label="Thông báo" data-view="incidents"><span data-icon="bell"></span><i class="notification-dot"></i></button>
+            <button class="topbar-icon" type="button" aria-label="Gửi góp ý hoặc báo lỗi" title="Gửi góp ý hoặc báo lỗi" data-action="open-feedback"><span data-icon="help"></span></button>
+            <span class="topbar-separator"></span>
+            <span class="topbar-date" id="today-label"></span>
+          </div>
+        </header>
+        <section id="app-content" class="page-content" aria-live="polite"></section>
+      </main>
+    </div>
+    <main class="auth-root" id="auth-root" aria-live="polite" hidden></main>
+    <div id="dialog-root"></div>
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    <script src="/interaction-kit.js"></script>
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

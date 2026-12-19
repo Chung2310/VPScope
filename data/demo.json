@@ -1,0 +1,50 @@
+{
+  "servers": [
+    { "id": "srv-001", "name": "production-api-01", "hostname": "api-01.vpscope.dev", "region": "Singapore · SG", "os": "Ubuntu 24.04 LTS", "collectorVersion": "ssh-poll/0.1.0", "status": "online", "cpu": 38, "memory": 67, "containers": 4, "lastSeen": "12 seconds ago" },
+    { "id": "srv-002", "name": "storefront-prod", "hostname": "shop-01.vpscope.dev", "region": "Singapore · SG", "os": "Debian 12", "collectorVersion": "ssh-poll/0.1.0", "status": "online", "cpu": 22, "memory": 54, "containers": 3, "lastSeen": "18 seconds ago" },
+    { "id": "srv-003", "name": "staging-services", "hostname": "stage-02.vpscope.dev", "region": "Tokyo · JP", "os": "Ubuntu 22.04 LTS", "collectorVersion": "ssh-poll/0.1.0", "status": "offline", "cpu": 0, "memory": 0, "containers": 1, "lastSeen": "8 minutes ago" },
+    { "id": "srv-004", "name": "worker-queue-01", "hostname": "worker-01.vpscope.dev", "region": "Frankfurt · DE", "os": "Ubuntu 24.04 LTS", "collectorVersion": "ssh-poll/0.1.0", "status": "online", "cpu": 71, "memory": 82, "containers": 2, "lastSeen": "9 seconds ago" }
+  ],
+  "containers": [
+    { "id": "c-1", "serverId": "srv-001", "name": "api-gateway", "image": "acme/api-gateway:2.8.1", "status": "running", "health": "healthy", "cpu": 18.2, "memory": "482 MB", "restarts": 0, "networks": ["edge", "app"], "uptime": "12d 4h" },
+    { "id": "c-2", "serverId": "srv-001", "name": "billing-worker", "image": "acme/billing:1.14.0", "status": "running", "health": "healthy", "cpu": 6.4, "memory": "318 MB", "restarts": 1, "networks": ["app"], "uptime": "8d 2h" },
+    { "id": "c-3", "serverId": "srv-001", "name": "postgres-primary", "image": "postgres:16.2", "status": "running", "health": "healthy", "cpu": 12.8, "memory": "1.2 GB", "restarts": 0, "networks": ["data", "app"], "uptime": "34d 7h" },
+    { "id": "c-4", "serverId": "srv-001", "name": "redis-cache", "image": "redis:7.2-alpine", "status": "running", "health": "healthy", "cpu": 1.2, "memory": "96 MB", "restarts": 0, "networks": ["app"], "uptime": "34d 7h" },
+    { "id": "c-5", "serverId": "srv-002", "name": "storefront-web", "image": "acme/storefront:3.2.0", "status": "running", "health": "healthy", "cpu": 10.1, "memory": "624 MB", "restarts": 0, "networks": ["public", "store"], "uptime": "6d 12h" },
+    { "id": "c-6", "serverId": "srv-002", "name": "storefront-db", "image": "postgres:16.2", "status": "running", "health": "healthy", "cpu": 7.7, "memory": "1.6 GB", "restarts": 0, "networks": ["store"], "uptime": "41d 1h" },
+    { "id": "c-7", "serverId": "srv-002", "name": "nginx-proxy", "image": "nginx:1.27-alpine", "status": "running", "health": "healthy", "cpu": 2.1, "memory": "82 MB", "restarts": 0, "networks": ["public", "store"], "uptime": "41d 1h" },
+    { "id": "c-8", "serverId": "srv-003", "name": "stage-api", "image": "acme/api:main-9f31d2", "status": "exited", "health": "unknown", "cpu": 0, "memory": "—", "restarts": 6, "networks": ["staging"], "uptime": "Stopped 8m ago" },
+    { "id": "c-9", "serverId": "srv-004", "name": "jobs-consumer", "image": "acme/jobs:1.9.4", "status": "running", "health": "healthy", "cpu": 68.4, "memory": "2.1 GB", "restarts": 2, "networks": ["internal"], "uptime": "2d 19h" },
+    { "id": "c-10", "serverId": "srv-004", "name": "report-runner", "image": "acme/reports:0.8.1", "status": "restarting", "health": "unhealthy", "cpu": 3.2, "memory": "420 MB", "restarts": 14, "networks": ["internal"], "uptime": "Restarting" }
+  ],
+  "ports": [
+    { "id": "p-1", "serverId": "srv-001", "serverName": "production-api-01", "hostPort": 443, "containerPort": 8443, "protocol": "TCP", "binding": "0.0.0.0", "bindingScope": "All interfaces", "container": "api-gateway", "source": "Docker publish" },
+    { "id": "p-2", "serverId": "srv-001", "serverName": "production-api-01", "hostPort": 5432, "containerPort": 5432, "protocol": "TCP", "binding": "127.0.0.1", "bindingScope": "Loopback only", "container": "postgres-primary", "source": "Docker publish" },
+    { "id": "p-3", "serverId": "srv-001", "serverName": "production-api-01", "hostPort": 6379, "containerPort": 6379, "protocol": "TCP", "binding": "127.0.0.1", "bindingScope": "Loopback only", "container": "redis-cache", "source": "Docker publish" },
+    { "id": "p-4", "serverId": "srv-002", "serverName": "storefront-prod", "hostPort": 80, "containerPort": 80, "protocol": "TCP", "binding": "0.0.0.0", "bindingScope": "All interfaces", "container": "nginx-proxy", "source": "Docker publish" },
+    { "id": "p-5", "serverId": "srv-002", "serverName": "storefront-prod", "hostPort": 443, "containerPort": 443, "protocol": "TCP", "binding": "0.0.0.0", "bindingScope": "All interfaces", "container": "nginx-proxy", "source": "Docker publish" },
+    { "id": "p-6", "serverId": "srv-003", "serverName": "staging-services", "hostPort": 3000, "containerPort": 3000, "protocol": "TCP", "binding": "127.0.0.1", "bindingScope": "Loopback only", "container": "stage-api", "source": "Docker publish" },
+    { "id": "p-7", "serverId": "srv-004", "serverName": "worker-queue-01", "hostPort": 9090, "containerPort": 9090, "protocol": "TCP", "binding": "10.0.0.4", "bindingScope": "Private address", "container": "jobs-consumer", "source": "Docker publish" }
+  ],
+  "networks": [
+    { "id": "n-1", "serverId": "srv-001", "serverName": "production-api-01", "name": "edge", "driver": "bridge", "subnet": "172.20.0.0/16", "containers": ["api-gateway"], "internal": false },
+    { "id": "n-2", "serverId": "srv-001", "serverName": "production-api-01", "name": "app", "driver": "bridge", "subnet": "172.21.0.0/16", "containers": ["api-gateway", "billing-worker", "postgres-primary", "redis-cache"], "internal": true },
+    { "id": "n-3", "serverId": "srv-001", "serverName": "production-api-01", "name": "data", "driver": "bridge", "subnet": "172.22.0.0/16", "containers": ["postgres-primary"], "internal": true },
+    { "id": "n-4", "serverId": "srv-002", "serverName": "storefront-prod", "name": "public", "driver": "bridge", "subnet": "172.23.0.0/16", "containers": ["storefront-web", "nginx-proxy"], "internal": false },
+    { "id": "n-5", "serverId": "srv-002", "serverName": "storefront-prod", "name": "store", "driver": "bridge", "subnet": "172.24.0.0/16", "containers": ["storefront-web", "storefront-db", "nginx-proxy"], "internal": true },
+    { "id": "n-6", "serverId": "srv-004", "serverName": "worker-queue-01", "name": "internal", "driver": "bridge", "subnet": "172.25.0.0/16", "containers": ["jobs-consumer", "report-runner"], "internal": true }
+  ],
+  "monitors": [
+    { "id": "m-1", "name": "Storefront · HTTPS", "target": "https://shop.example.dev", "type": "http", "status": "up", "interval": 60, "responseTime": 142, "lastChecked": "38 seconds ago" },
+    { "id": "m-2", "name": "Public API", "target": "https://api.example.dev/health", "type": "http", "status": "up", "interval": 60, "responseTime": 86, "lastChecked": "42 seconds ago" },
+    { "id": "m-3", "name": "Staging API", "target": "stage-api · container", "type": "container", "status": "failing", "interval": 60, "responseTime": null, "lastChecked": "8 minutes ago" },
+    { "id": "m-4", "name": "Queue worker", "target": "jobs-consumer · container", "type": "container", "status": "up", "interval": 60, "responseTime": 38, "lastChecked": "19 seconds ago" }
+  ],
+  "incidents": [
+    { "id": "inc-1", "type": "container", "severity": "critical", "title": "Container is restarting repeatedly", "resource": "report-runner", "serverName": "worker-queue-01", "status": "open", "startedAt": "Today, 09:42", "detail": "Restarted 14 times in the last 10 minutes." },
+    { "id": "inc-2", "type": "ssh", "severity": "warning", "title": "SSH connection lost", "resource": "staging-services", "serverName": "staging-services", "status": "open", "startedAt": "Today, 09:36", "detail": "SSH connection has failed for 8 minutes." },
+    { "id": "inc-3", "type": "monitor", "severity": "warning", "title": "HTTP monitor is failing", "resource": "Staging API", "serverName": "stage-02.vpscope.dev", "status": "open", "startedAt": "Today, 09:38", "detail": "Connection timed out after 5 seconds." },
+    { "id": "inc-4", "type": "resource", "severity": "info", "title": "Memory usage returned to normal", "resource": "worker-queue-01", "serverName": "worker-queue-01", "status": "resolved", "startedAt": "Yesterday, 18:21", "detail": "Memory usage fell below the configured threshold." }
+  ]
+}
+
