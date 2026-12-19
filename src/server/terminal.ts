@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { StoredSshConnection } from './database.js';
 import { connectSsh } from './ssh.js';
+import { logger } from './logger.js';
 
 const MAX_TERMINAL_SESSIONS = 4;
 const IDLE_TIMEOUT_MS = 15 * 60_000;
@@ -31,14 +32,16 @@ function originMatchesRequest(request: IncomingMessage): boolean {
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const allowedOrigins = (process.env.VPSCOPE_TERMINAL_ORIGINS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+    if (parsed.origin !== origin) return false;
+    const configured = process.env.VPSCOPE_TERMINAL_ORIGINS?.trim() || process.env.VPSCOPE_PUBLIC_ORIGIN?.trim();
+    const allowedOrigins = (configured ?? '').split(',').map((value) => value.trim()).filter(Boolean);
     if (allowedOrigins.length) return allowedOrigins.some((allowed) => {
       try { return new URL(allowed).origin === parsed.origin; } catch { return false; }
     });
     const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    const isLoopback = hostname === 'localhost' || hostname === '::1'
-      || (isIP(hostname) === 4 && hostname.startsWith('127.'));
-    return isLoopback && parsed.host.toLowerCase() === host.toLowerCase();
+    if (hostname !== 'localhost' && !isIP(hostname)) return false;
+    const scheme = request.headers['x-forwarded-proto'] === 'https' ? 'https:' : 'http:';
+    return parsed.protocol === scheme && parsed.host === host.toLowerCase();
   } catch {
     return false;
   }
@@ -84,15 +87,18 @@ export function attachTerminalWebSocket(
         return;
       }
       if (!originMatchesRequest(request)) {
+        logger.warn('terminal.upgrade.origin_rejected');
         rejectUpgrade(socket, 403, 'Terminal connection origin rejected.');
         return;
       }
       const access = await authenticate(request);
       if (!access) {
+        logger.warn('terminal.upgrade.access_denied');
         rejectUpgrade(socket, 401, 'Sign in to use the VPScope terminal.');
         return;
       }
       if (terminalSockets.size >= MAX_TERMINAL_SESSIONS) {
+        logger.warn('terminal.upgrade.session_limit');
         rejectUpgrade(socket, 429, 'VPScope terminal session limit reached.');
         return;
       }

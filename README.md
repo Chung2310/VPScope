@@ -164,7 +164,7 @@ Chỉ dùng sandbox để xác nhận quy trình với merchant trước khi b�
 
 Terminal cho phép chạy lệnh tùy ý với quyền SSH user. Backend chỉ lắng nghe trên `127.0.0.1`; hãy giữ nguyên cấu hình này sau reverse proxy. Trước khi mở dashboard ra Internet, cấu hình HTTPS, đặt `VPSCOPE_PUBLIC_ORIGIN` thành origin thật và kiểm tra kỹ quy tắc truy cập, giới hạn đăng ký và sao lưu khóa mã hóa. Chỉ cho phép kết nối SSH từ backend tới các VPS cần quản lý. Xác thực fingerprint giúp phát hiện SSH host không khớp với fingerprint đã xác nhận.
 
-Mặc định WebSocket terminal chỉ chấp nhận origin loopback. Nếu dùng một domain qua reverse proxy, đặt `VPSCOPE_PUBLIC_ORIGIN` và thêm origin đó vào `VPSCOPE_TERMINAL_ORIGINS`; nhiều origin terminal phân cách bằng dấu phẩy. Cookie phiên chỉ được gửi qua HTTPS trong production. Nếu dùng TLS proxy ở môi trường development, đặt `VPSCOPE_COOKIE_SECURE=true`.
+WebSocket terminal và log container ưu tiên `VPSCOPE_TERMINAL_ORIGINS` (các origin cách nhau bằng dấu phẩy), sau đó đến `VPSCOPE_PUBLIC_ORIGIN`. Nếu cả hai trống, trình duyệt phải dùng đúng giao thức, địa chỉ IP hoặc localhost và cổng của dashboard. Với tên miền qua reverse proxy, đặt origin HTTPS chính xác và bật WebSocket Upgrade. Cookie phiên mặc định chỉ được gửi qua HTTPS trong production.
 
 MongoDB trong Compose chỉ dành cho phát triển cục bộ và chỉ lắng nghe trên loopback. Khi triển khai dùng chung, hãy sử dụng MongoDB có xác thực và giữ URI cùng `VPSCOPE_ENCRYPTION_KEY` trong nơi lưu secret an toàn.
 
